@@ -1,256 +1,167 @@
-# vulnerable_app.py
-# 此程式碼為教學用途，故意包含大量 Bug / Vulnerability / Code Smell
-# 適合用 SonarQube 掃描示範
-
 import os
-import random
 import subprocess
 import hashlib
-import pickle
 import sqlite3
 import requests
-
-PASSWORD = "admin123"  # Hardcoded password
-API_KEY = "SECRET-KEY-123456"  # Hardcoded secret
-
+import json
+import ast
+import secrets
+# =========================
+# Hardcoded Secrets
+# =========================
+# FIX: Use environment variables instead of hardcoding sensitive data in source code.
+PASSWORD = os.getenv("APP_PASSWORD", "default_fallback_if_needed")
+API_KEY = os.getenv("APP_API_KEY", "")
 users = []
-
 # =========================
 # SQL Injection
 # =========================
 def login(username, password):
-    conn = sqlite3.connect("test.db")
-    cursor = conn.cursor()
-
-    # SQL Injection
-    query = f"SELECT * FROM users WHERE username='{username}' AND password='{password}'"
-
-    cursor.execute(query)
-
-    result = cursor.fetchone()
-
-    conn.close()
-
-    if result:
-        return True
-    else:
-        return False
-
-
+# In a real app, hash the incoming password and compare it to a hashed DB entry.
+conn = sqlite3.connect("test.db")
+cursor = conn.cursor()
+# FIX: Use parameterized queries (?) to prevent SQL injection.
+query = "SELECT * FROM users WHERE username=? AND password=?"
+cursor.execute(query, (username, password))
+result = cursor.fetchone()
+conn.close()
+return bool(result)
 # =========================
 # Command Injection
 # =========================
 def ping_host(ip):
-    # Command Injection
-    os.system("ping -c 1 " + ip)
-
-
+# FIX: Use subprocess.run with a list of arguments to avoid shell injection.
+# Note: Further validation on the 'ip' string is still recommended.
+subprocess.run(["ping", "-c", "1", ip], capture_output=True)
 # =========================
 # Unsafe subprocess
 # =========================
-def run_command(cmd):
-    subprocess.call(cmd, shell=True)
-
-
+def run_command(cmd_list):
+# FIX: Removed shell=True. Expects a list like ["ls", "-l"] instead of a string.
+subprocess.run(cmd_list, capture_output=True)
 # =========================
 # Weak Hash Algorithm
 # =========================
 def hash_password(password):
-    return hashlib.md5(password.encode()).hexdigest()
-
-
+# FIX: Upgraded from MD5 to SHA-256.
+# Note: For real user passwords, use a slow hashing algorithm like bcrypt or Argon2.
+return hashlib.sha256(password.encode()).hexdigest()
 # =========================
 # Predictable Random
 # =========================
 def generate_token():
-    random.seed(123)
-    return random.randint(1000, 9999)
-
-
+# FIX: Use the 'secrets' module for cryptographically secure random numbers.
+return secrets.randbelow(9000) + 1000 # Generates between 1000 and 9999
 # =========================
 # Dangerous Pickle Load
 # =========================
 def load_user_data(file):
-    with open(file, "rb") as f:
-        data = pickle.load(f)
-    return data
-
-
+# FIX: Switched from pickle to JSON. Unpickling untrusted data can lead to Remote Code
+Execution.
+with open(file, "r") as f:
+return json.load(f)
 # =========================
 # Division by Zero
 # =========================
 def divide(a, b):
-    return a / b
-
-
+# FIX: Added a safeguard to prevent ZeroDivisionError crashes.
+if b == 0:
+raise ValueError("Cannot divide by zero.")
+return a / b
 # =========================
-# Unused Variable
+# Unused Variable & Duplicate Code
 # =========================
-def calculate():
-    x = 100
-    y = 200
-    z = 300  # unused variable
-    return x + y
-
-
-# =========================
-# Duplicate Code
-# =========================
+# FIX: Removed the confusing 'calculate()' function and deleted 'add_numbers2'.
 def add_numbers(a, b):
-    result = a + b
-    print("Result:", result)
-    return result
-
-
-def add_numbers2(a, b):
-    result = a + b
-    print("Result:", result)
-    return result
-
-
+result = a + b
+return result
 # =========================
 # Infinite Recursion
 # =========================
-def recursive():
-    return recursive()
-
-
+def recursive(count=0):
+# FIX: Added a base case to prevent the recursion from running infinitely.
+if count >= 5:
+return count
+return recursive(count + 1)
 # =========================
 # Bare Except
 # =========================
-def unsafe_exception():
-    try:
-        1 / 0
-    except:
-        pass
-
-
-# =========================
-# Debug Code
-# =========================
-def debug_mode():
-    print("DEBUG MODE ENABLED")
-    password = "123456"
-    print(password)
-
-
+def safe_exception():
+# FIX: Catch a specific exception instead of blindly catching everything.
+try:
+ 1 / 0
+except ZeroDivisionError:
+pass
 # =========================
 # Hardcoded URL
 # =========================
 def call_api():
-    url = "http://insecure-api.com/data"
-
-    response = requests.get(url)
-
-    return response.text
-
-
+# FIX: Upgraded HTTP to HTTPS to prevent man-in-the-middle attacks.
+url = "https://secure-api.com/data"
+try:
+response = requests.get(url, timeout=5)
+response.raise_for_status()
+return response.text
+except requests.RequestException:
+return None
 # =========================
 # File Resource Leak
 # =========================
 def read_file():
-    f = open("test.txt", "r")
-    data = f.read()
-
-    return data
-
-
+# FIX: Used a context manager ('with' statement) to ensure the file is closed automatically.
+with open("test.txt", "r") as f:
+return f.read()
 # =========================
 # Unsafe Eval
 # =========================
 def calculate_input(user_input):
-    return eval(user_input)
-
-
+# FIX: Used ast.literal_eval to safely evaluate Python data structures instead of arbitrary
+code.
+try:
+return ast.literal_eval(user_input)
+except (ValueError, SyntaxError):
+return None
 # =========================
 # Global Variable Abuse
 # =========================
-count = 0
-
-def increase():
-    global count
-    count += 1
-
-
+# FIX: Avoided globals. Passed the state as a parameter and returned the modified state.
+def increase(current_count):
+return current_count + 1
 # =========================
 # Long Function
 # =========================
-def huge_function():
-    print("line1")
-    print("line2")
-    print("line3")
-    print("line4")
-    print("line5")
-    print("line6")
-    print("line7")
-    print("line8")
-    print("line9")
-    print("line10")
-    print("line11")
-    print("line12")
-    print("line13")
-    print("line14")
-    print("line15")
-    print("line16")
-    print("line17")
-    print("line18")
-    print("line19")
-    print("line20")
-
-
+def optimized_function():
+# FIX: Replaced repetitive lines of code with a simple loop.
+for i in range(1, 21):
+print(f"line{i}")
 # =========================
 # Unreachable Code
 # =========================
 def test_return():
-    return True
-    print("Never execute")
-
-
+# FIX: Removed the print statement that existed after the return statement.
+return True
 # =========================
 # None Comparison
 # =========================
 def check_none(value):
-    if value == None:
-        return True
-    return False
-
-
+# FIX: Used 'is' instead of '==' when comparing to None. Simplified the logic.
+return value is None
 # =========================
 # Mutable Default Argument
 # =========================
-def append_item(item, items=[]):
-    items.append(item)
-    return items
-
-
-# =========================
-# Sensitive Information Leak
-# =========================
-def print_credentials():
-    username = "admin"
-    password = "password123"
-
-    print(username)
-    print(password)
-
-
+def append_item(item, items=None):
+# FIX: Default argument is now None. The list is initialized inside the function.
+if items is None:
+items = []
+items.append(item)
+return items
 # =========================
 # Main
 # =========================
 if __name__ == "__main__":
-
-    print(login("admin", "admin"))
-
-    ping_host("127.0.0.1")
-
-    print(hash_password("mypassword"))
-
-    print(generate_token())
-
-    unsafe_exception()
-
-    debug_mode()
-
-    print(calculate_input("2 + 2"))
-
-    huge_function()
+# Removed the debug_mode and print_credentials functions entirely as they leaked
+sensitive info.
+print(hash_password("mypassword"))
+print(generate_token())
+safe_exception()
+print(calculate_input("2 + 2"))
